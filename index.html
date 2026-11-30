@@ -62,6 +62,19 @@ input[type=search]{flex:1 1 200px}
 .spacer{flex:1 1 auto}
 .btn{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:8px 13px;cursor:pointer;font-weight:600}
 .btn.ghost{background:transparent;color:var(--accent)}
+.sp{position:relative}
+.sp-btn{font-weight:600}
+.sp-panel{position:absolute;left:0;top:calc(100% + 6px);width:min(400px,92vw);background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px;z-index:25;display:none}
+.sp.open .sp-panel{display:block}
+.sp-panel input.sp-q{width:100%;flex:none;margin-bottom:6px}
+.sp-tools{display:flex;gap:14px;margin:0 2px 6px}
+.sp-tools button{border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 0}
+.sp-list{max-height:300px;overflow:auto}
+.sp-list label{display:flex;gap:9px;align-items:flex-start;padding:6px;border-radius:6px;cursor:pointer;line-height:1.3}
+.sp-list label:hover{background:var(--accent-soft)}
+.sp-list input{margin-top:3px;flex:none;width:16px;height:16px}
+.sp-list small{color:var(--muted)}
+.lt-tools .sp-panel{position:static;width:auto;box-shadow:none;margin-top:6px}
 .menu{position:relative}
 .menu-list{position:absolute;right:0;top:calc(100% + 6px);min-width:250px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;z-index:20;display:none}
 .menu.open .menu-list{display:block}
@@ -193,10 +206,10 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
         <button role="menuitem" data-fmt="html" data-scope="rep"><span class="ic">HTML</span><span>HTML olarak indir<small>Tek dosya, internetsiz açılır</small></span></button>
         <button role="menuitem" data-fmt="lpdf" data-scope="lt" hidden><span class="ic">PDF</span><span>Seçili servisi PDF kaydet<small class="cntSel"></small></span></button>
         <button role="menuitem" data-fmt="ljpg" data-scope="lt" hidden><span class="ic">JPG</span><span>Seçili servisi JPG kaydet<small class="cntSel"></small></span></button>
-        <button role="menuitem" data-fmt="lzip" data-scope="lt" hidden><span class="ic">ZIP</span><span>Tüm servisler: ayrı ayrı PDF (ZIP)<small id="cntZip"></small></span></button>
+        <button role="menuitem" data-fmt="lzip" data-scope="lt" hidden><span class="ic">ZIP</span><span>Servisler: ayrı ayrı PDF (ZIP)<small id="cntZip"></small></span></button>
         <button role="menuitem" data-fmt="mxx" data-scope="mx" hidden><span class="ic">XLSX</span><span>Excel olarak indir<small>Servis tablosu (YOK işaretli)</small></span></button>
         <button role="menuitem" data-fmt="mxp" data-scope="mx" hidden><span class="ic">PDF</span><span>PDF olarak kaydet<small>A4 yatay PDF dosyası</small></span></button>
-        <button role="menuitem" data-fmt="lall" data-scope="lt" hidden><span class="ic">PDF</span><span>Tüm servisler: tek PDF<small id="cntAll"></small></span></button>
+        <button role="menuitem" data-fmt="lall" data-scope="lt" hidden><span class="ic">PDF</span><span>Servisler: tek PDF<small id="cntAll"></small></span></button>
       </div>
     </div>
   </header>
@@ -216,6 +229,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
       <div class="seg" id="viewSeg" role="group" aria-label="Görünüm"></div>
       <select id="fStok" aria-label="Stok kodu"></select>
       <select id="fSehir" aria-label="Şehir"></select>
+      <div id="spRep"></div>
       <input type="search" id="fQ" placeholder="Cari adı, cari kodu veya stok ara…" aria-label="Ara">
       <button class="btn ghost" id="reset">Temizle</button>
     </div>
@@ -240,6 +254,7 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
         </select>
         <input type="search" id="mxQ" placeholder="Servis adı, cari kodu veya il ara…" aria-label="Servis ara">
         <select id="mxIl" aria-label="İl"></select>
+        <div id="spMx"></div>
         <button class="btn ghost" id="mxReset">Temizle</button>
       </div>
       <div class="mx-wrap"><table class="mx" id="mxTbl"></table></div>
@@ -252,8 +267,9 @@ td.mono{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
     <div class="lt">
       <aside class="lt-list">
         <div class="lt-tools">
+          <div id="spLt"></div>
           <input type="search" id="ltQ" placeholder="Bayi adı, cari kodu veya il ara…" aria-label="Servis ara">
-          <button class="btn" id="ltZipBtn" title="Her servis için ayrı bir PDF oluşturur ve hepsini tek ZIP dosyasında indirir">Tüm servisler: ayrı ayrı PDF (ZIP)</button>
+          <button class="btn" id="ltZipBtn" title="Her servis için ayrı bir PDF oluşturur ve hepsini tek ZIP dosyasında indirir (süzgeçte servis seçiliyse yalnızca onlar)">Servisler: ayrı ayrı PDF (ZIP)</button>
           <div class="sub" id="ltInfo"></div>
         </div>
         <div class="lt-items" id="ltItems"></div>
@@ -332,7 +348,7 @@ const VIEWS = {
   bek:{label:'Adet 0, Bekleyeni var', f:isBek},
   tumu:{label:'Tümü', f:()=>true}
 };
-const st = {view:'eksik', stok:'', sehir:'', q:'', sort:{key:'cari',dir:1}};
+const st = {view:'eksik', stok:'', sehir:'', q:'', svc:new Set(), sort:{key:'cari',dir:1}};
 
 const allCari = new Set(ROWS.map(r=>r.cariKod));
 const eksik = ROWS.filter(isEksik);
@@ -351,6 +367,27 @@ function kpis(){
   $('kpis').innerHTML = k.map(x=>`<div class="kpi ${x[3]}"><div class="l">${esc(x[0])}</div><div class="v">${x[1]}</div><div class="n">${esc(x[2])}</div></div>`).join('');
 }
 
+/* ---- Servis süzgeci: kutucuk işaretleyerek bir veya birden çok servis seç (boş = tümü) ---- */
+function svcPicker(host,opts,sel,onChange){
+  host.classList.add('sp','noprint');
+  host.innerHTML='<button type="button" class="btn ghost sp-btn" aria-haspopup="true" aria-expanded="false"></button><div class="sp-panel"><input type="search" class="sp-q" placeholder="Servis adı, cari kodu veya il ara…" aria-label="Servis ara"><div class="sp-tools"><button type="button" data-a="vis">Görünenleri işaretle</button><button type="button" data-a="clr">İşaretleri kaldır</button></div><div class="sp-list"></div></div>';
+  const btn=host.querySelector('.sp-btn'), q=host.querySelector('.sp-q'), list=host.querySelector('.sp-list');
+  const vis=()=>{const t=q.value.trim().toLocaleLowerCase('tr'); return opts.filter(o=>!t||(o.ad+' '+o.kod+' '+o.il).toLocaleLowerCase('tr').includes(t));};
+  const label=()=>{ btn.textContent = (sel.size?`Servis: ${sel.size} seçili`:'Servis süzgeci: Tümü')+' ▾'; };
+  const draw=()=>{ list.innerHTML = vis().map(o=>`<label><input type="checkbox" value="${esc(o.kod)}"${sel.has(o.kod)?' checked':''}><span>${esc(o.ad)}<small> · ${esc(o.il)} · ${esc(o.kod)}</small></span></label>`).join('') || '<div style="padding:10px;color:var(--muted)">Eşleşen servis yok.</div>'; };
+  list.addEventListener('change',e=>{ const c=e.target; if(c.type!=='checkbox') return; if(c.checked) sel.add(c.value); else sel.delete(c.value); label(); onChange(); });
+  q.addEventListener('input',draw);
+  host.querySelector('[data-a=vis]').onclick=()=>{ vis().forEach(o=>sel.add(o.kod)); draw(); label(); onChange(); };
+  host.querySelector('[data-a=clr]').onclick=()=>{ sel.clear(); draw(); label(); onChange(); };
+  btn.onclick=e=>{ e.stopPropagation(); const o=host.classList.toggle('open'); btn.setAttribute('aria-expanded',o); if(o){ draw(); q.focus(); } };
+  document.addEventListener('click',e=>{ if(!host.contains(e.target)){ host.classList.remove('open'); btn.setAttribute('aria-expanded',false); } });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') host.classList.remove('open'); });
+  label();
+  return {refresh(){ draw(); label(); }};
+}
+let pRep=null;
+const svcTxt=n=>n?'Servis: '+n+' seçili':'';
+
 /* ---- Filters / table ---- */
 const COLS=[
   ['cariKod','Cari Kodu','mono'],['cari','Cari İsim',''],['sehir','Şehir',''],
@@ -366,7 +403,8 @@ function buildControls(){
   $('fStok').onchange=e=>{st.stok=e.target.value;sync();};
   $('fSehir').onchange=e=>{st.sehir=e.target.value;sync();};
   $('fQ').oninput=e=>{st.q=e.target.value;render();};
-  $('reset').onclick=()=>{st.stok='';st.sehir='';st.q='';sync();};
+  pRep=svcPicker($('spRep'),[...new Map(ROWS.map(r=>[r.cariKod,{kod:r.cariKod,ad:r.cari,il:r.sehir}])).values()].sort((a,b)=>tr.compare(a.ad,b.ad)),st.svc,render);
+  $('reset').onclick=()=>{st.stok='';st.sehir='';st.q='';st.svc.clear();sync();};
   $('thead').innerHTML = COLS.map(c=>`<th data-k="${c[0]}" class="${c[2]==='num'?'num':''}" aria-sort="none" tabindex="0">${c[1]}</th>`).join('');
   $('thead').querySelectorAll('th').forEach(th=>{
     const go=()=>{const k=th.dataset.k; st.sort = st.sort.key===k?{key:k,dir:-st.sort.dir}:{key:k,dir:1}; render();};
@@ -375,7 +413,7 @@ function buildControls(){
 }
 function filtered(){
   const q=st.q.trim().toLocaleLowerCase('tr');
-  let out=ROWS.filter(VIEWS[st.view].f).filter(r=>(!st.stok||r.stokKod===st.stok)&&(!st.sehir||r.sehir===st.sehir)&&(!q||(r.cari+' '+r.cariKod+' '+r.stokKod+' '+r.stokAd).toLocaleLowerCase('tr').includes(q)));
+  let out=ROWS.filter(VIEWS[st.view].f).filter(r=>(!st.stok||r.stokKod===st.stok)&&(!st.sehir||r.sehir===st.sehir)&&(!st.svc.size||st.svc.has(r.cariKod))&&(!q||(r.cari+' '+r.cariKod+' '+r.stokKod+' '+r.stokAd).toLocaleLowerCase('tr').includes(q)));
   const {key,dir}=st.sort;
   out.sort((a,b)=>{
     const x=a[key],y=b[key];
@@ -393,12 +431,12 @@ function render(){
   const cari=new Set(rows.map(r=>r.cariKod)).size;
   $('foot').textContent = `${nf.format(rows.length)} satır · ${nf.format(cari)} cari gösteriliyor. Stok adının üzerine gelince uyumlu model listesi görünür.`;
   $('cntX').textContent = `${nf.format(rows.length)} satır (tablodaki görünüm)`;
-  const f=[VIEWS[st.view].label, st.stok&&('Stok: '+st.stok), st.sehir&&('Şehir: '+st.sehir), st.q&&('Arama: '+st.q)].filter(Boolean);
+  const f=[VIEWS[st.view].label, st.stok&&('Stok: '+st.stok), st.sehir&&('Şehir: '+st.sehir), svcTxt(st.svc.size), st.q&&('Arama: '+st.q)].filter(Boolean);
   $('printFilter').textContent = 'Görünüm: '+f.join(' · ')+' · '+nf.format(rows.length)+' satır';
 }
 function sync(){
   document.querySelectorAll('#viewSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));
-  $('fStok').value=st.stok; $('fSehir').value=st.sehir; $('fQ').value=st.q; render();
+  $('fStok').value=st.stok; $('fSehir').value=st.sehir; $('fQ').value=st.q; if(pRep) pRep.refresh(); render();
 }
 
 /* ---- Farklı Kaydet ---- */
@@ -410,7 +448,7 @@ menu.querySelectorAll('[data-fmt]').forEach(b=>b.onclick=()=>{menu.classList.rem
 
 const stamp=()=>DATA.tarihIso;
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
-function filterText(rows){return [VIEWS[st.view].label, st.stok&&('Stok: '+st.stok), st.sehir&&('Şehir: '+st.sehir), st.q&&('Arama: '+st.q)].filter(Boolean).join(' · ');}
+function filterText(rows){return [VIEWS[st.view].label, st.stok&&('Stok: '+st.stok), st.sehir&&('Şehir: '+st.sehir), svcTxt(st.svc.size), st.q&&('Arama: '+st.q)].filter(Boolean).join(' · ');}
 function stokSummary(rows){return STOK.map((s,i)=>[s.kod,s.ad,rows.filter(r=>r.si===i).length]).filter(x=>x[2]>0);}
 function cariSummary(rows){const m={};rows.forEach(r=>{(m[r.cariKod] ||= [r.cariKod,r.cari,r.sehir,0]); m[r.cariKod][3]++;});return Object.values(m).sort((a,b)=>b[3]-a[3]||tr.compare(a[1],b[1]));}
 
@@ -457,7 +495,8 @@ const svc = {};
 eksik.forEach(r=>{(svc[r.cariKod] ||= {kod:r.cariKod,ad:r.cari,il:r.sehir,parts:[]}).parts.push({kod:r.stokKod,ad:r.stokAd,model:STOK[r.si].model.split(',').map(x=>x.trim()).filter(Boolean).join(', ')});});
 const SVC = Object.values(svc).sort((a,b)=>tr.compare(a.il,b.il)||tr.compare(a.ad,b.ad));
 SVC.forEach(s=>s.parts.sort((a,b)=>tr.compare(a.kod,b.kod)));
-let active = SVC[0]?.kod; let ltq='';
+let active = SVC[0]?.kod; let ltq=''; const ltSel=new Set();
+const ltExport=()=>SVC.filter(s=>!ltSel.size||ltSel.has(s.kod));
 function sheetHtml(s){
   return `<div class="sheet" data-k="${esc(s.kod)}">
     <div class="hd"><img src="${LOGO_K}" alt="e-Kuralkan"><div class="ttl">SERVİS YEDEK PARÇA<br>TAKİP SİSTEMİ</div><img src="${LOGO_B}" alt="Bajaj"></div>
@@ -476,7 +515,9 @@ function sheetHtml(s){
 }
 function ltList(){
   const q=ltq.trim().toLocaleLowerCase('tr');
-  const items=SVC.filter(s=>!q||(s.ad+' '+s.kod+' '+s.il).toLocaleLowerCase('tr').includes(q));
+  const items=SVC.filter(s=>(!ltSel.size||ltSel.has(s.kod))&&(!q||(s.ad+' '+s.kod+' '+s.il).toLocaleLowerCase('tr').includes(q)));
+  if(items.length && !items.some(s=>s.kod===active)){ active=items[0].kod; $('ltSheet').innerHTML=sheetHtml(svc[active]); }
+  if(!items.length){ active=null; $('ltSheet').innerHTML='<div class="empty">Seçili süzgece uyan servis yok.</div>'; }
   $('ltItems').innerHTML = items.map(s=>`<div class="lt-item ${s.kod===active?'active':''}" data-k="${esc(s.kod)}" tabindex="0"><div><div class="t">${esc(s.ad)}</div><div class="s">${esc(s.il)} · ${esc(s.kod)}</div></div><div class="c">${s.parts.length} parça</div></div>`).join('') || '<div class="empty">Eşleşen servis yok.</div>';
   $('ltItems').querySelectorAll('.lt-item').forEach(el=>{
     const go=()=>{active=el.dataset.k; ltList(); ltPreview();};
@@ -486,13 +527,15 @@ function ltList(){
 }
 function ltInfo(){
   const s=svc[active];
-  $('ltInfo').textContent=`${SVC.length} serviste eksik alım var · Seçili: ${s?s.ad:'—'}`;
+  const ex=ltExport();
+  $('ltInfo').textContent=`${SVC.length} serviste eksik alım var${ltSel.size?` · Süzgeçte ${ltSel.size} servis işaretli`:''} · Seçili: ${s?s.ad:'—'}`;
   document.querySelectorAll('.cntSel').forEach(e=>e.textContent=s?s.ad:'');
-  $('cntZip').textContent=`${SVC.length} servis, her biri ayrı PDF dosyası`;
-  $('cntAll').textContent=`${SVC.length} sayfa, her servis ayrı sayfa`;
+  $('cntZip').textContent=`${ex.length} servis, her biri ayrı PDF dosyası${ltSel.size?' (süzgeçle seçilenler)':''}`;
+  $('cntAll').textContent=`${ex.length} sayfa, her servis ayrı sayfa${ltSel.size?' (süzgeçle seçilenler)':''}`;
 }
 function ltPreview(){ const s=svc[active]; $('ltSheet').innerHTML = s?sheetHtml(s):'<div class="empty">Servis seçin.</div>'; }
 $('ltQ').oninput=e=>{ltq=e.target.value; ltList();};
+svcPicker($('spLt'),SVC.map(s=>({kod:s.kod,ad:s.ad,il:s.il})),ltSel,()=>{ltList();ltPreview();});
 $('ltZipBtn').onclick=()=>ltZip();
 
 function fname(s,ext){const m={'ç':'c','Ç':'C','ğ':'g','Ğ':'G','ı':'i','İ':'I','ö':'o','Ö':'O','ş':'s','Ş':'S','ü':'u','Ü':'U'};return (s.il+'_'+s.ad+'_'+s.kod).replace(/[çÇğĞıİöÖşŞüÜ]/g,c=>m[c]).replace(/\s+/g,'_').replace(/[^A-Za-z0-9_.-]+/g,'')+'.'+ext;}
@@ -553,18 +596,20 @@ function ltSingle(kind){ const s=svc[active]; if(!s) return; return withBusy(asy
   else download(pdfFromPages([await cvPage(cv)]),fname(s,'pdf'));
 });}
 function ltZip(){ return withBusy(async say=>{
+  const L=ltExport(); if(!L.length) return;
   const z=new JSZip();
-  for(let i=0;i<SVC.length;i++){
-    say(`PDF hazırlanıyor… ${i+1}/${SVC.length}`);
-    const pdf=pdfFromPages([await cvPage(await renderSheet(SVC[i]))]);
-    z.file(fname(SVC[i],'pdf'),pdf);
+  for(let i=0;i<L.length;i++){
+    say(`PDF hazırlanıyor… ${i+1}/${L.length}`);
+    const pdf=pdfFromPages([await cvPage(await renderSheet(L[i]))]);
+    z.file(fname(L[i],'pdf'),pdf);
   }
   say('ZIP oluşturuluyor…');
   download(await z.generateAsync({type:'blob',compression:'STORE'}),`eksik_alim_servis_pdf_${stamp()}.zip`);
 });}
 function ltAllPdf(){ return withBusy(async say=>{
+  const L=ltExport(); if(!L.length) return;
   const pages=[];
-  for(let i=0;i<SVC.length;i++){ say(`PDF hazırlanıyor… ${i+1}/${SVC.length}`); pages.push(await cvPage(await renderSheet(SVC[i]))); }
+  for(let i=0;i<L.length;i++){ say(`PDF hazırlanıyor… ${i+1}/${L.length}`); pages.push(await cvPage(await renderSheet(L[i]))); }
   download(pdfFromPages(pages),`eksik_alim_tum_servisler_${stamp()}.pdf`);
 });}
 
@@ -599,9 +644,10 @@ const subLine=(n,extra)=>`Veri tarihi: ${today} · ${n} servis${extra?' · '+ext
 /* ---- Eksik Parçası Olan Servis Tablosu (matris) ---- */
 const CELL={}; ROWS.forEach(r=>{(CELL[r.cariKod] ||= [])[r.si]=r.durum;});
 (function(){ const ils=[...new Set(SV.map(s=>s.il))].sort(tr.compare); $('mxIl').innerHTML='<option value="">Tüm iller</option>'+ils.map(i=>`<option>${esc(i)}</option>`).join(''); })();
+const mxSel=new Set(); let pMx=null;
 function mxFiltered(){
   const q=$('mxQ').value.trim().toLocaleLowerCase('tr'), il=$('mxIl').value, so=$('mxSort').value;
-  const l=SV.filter(s=>(!il||s.il===il)&&(!q||(s.ad+' '+s.kod+' '+s.il).toLocaleLowerCase('tr').includes(q)));
+  const l=SV.filter(s=>(!il||s.il===il)&&(!mxSel.size||mxSel.has(s.kod))&&(!q||(s.ad+' '+s.kod+' '+s.il).toLocaleLowerCase('tr').includes(q)));
   if(so==='ad') l.sort((a,b)=>tr.compare(a.ad,b.ad));
   else if(so==='il') l.sort((a,b)=>tr.compare(a.il,b.il)||tr.compare(a.ad,b.ad));
   else l.sort((a,b)=>b.parts.length-a.parts.length||tr.compare(a.ad,b.ad));
@@ -618,8 +664,9 @@ function mxRender(){
   $('mxEmpty').hidden=list.length>0;
   $('mxFoot').innerHTML=`${list.length} servis · <b class="y">YOK</b>: adet ve bekleyen 0 olan parça. Boş hücre: parça alınmış ya da siparişi bekliyor. Sütun başlığının üzerine gelince uyumlu modeller görünür.`;
 }
+pMx=svcPicker($('spMx'),SV.map(s=>({kod:s.kod,ad:s.ad,il:s.il})).sort((a,b)=>tr.compare(a.ad,b.ad)),mxSel,()=>mxRender());
 ['mxSort','mxIl'].forEach(id=>$(id).onchange=mxRender); $('mxQ').oninput=mxRender;
-$('mxReset').onclick=()=>{$('mxQ').value='';$('mxIl').value='';$('mxSort').value='eksik';mxRender();};
+$('mxReset').onclick=()=>{$('mxQ').value='';$('mxIl').value='';$('mxSort').value='eksik';mxSel.clear();pMx.refresh();mxRender();};
 function mxXlsx(){
   const list=mxFiltered();
   const head=['Servis Adı','Cari Kodu','İl',...STOK.map(s=>s.ad+' ('+s.kod+')')];
@@ -637,7 +684,7 @@ function mxPdf(){ return withBusy(async say=>{
   const tot=STOK.map((_,i)=>list.filter(s=>isYok(s,i)).length);
   const rows=[`<tr class="tot"><td>Eksik servis sayısı</td><td></td>${tot.map(n=>`<td>${n}</td>`).join('')}</tr>`].concat(
     list.map(s=>`<tr><td class="b">${esc(s.ad)}</td><td>${esc(s.il)}</td>${STOK.map((_,i)=>isYok(s,i)?'<td class="yok">YOK</td>':'<td></td>').join('')}</tr>`));
-  const f=[$('mxIl').value&&('İl: '+$('mxIl').value),$('mxQ').value.trim()&&('Arama: '+$('mxQ').value.trim())].filter(Boolean).join(' · ');
+  const f=[$('mxIl').value&&('İl: '+$('mxIl').value),svcTxt(mxSel.size),$('mxQ').value.trim()&&('Arama: '+$('mxQ').value.trim())].filter(Boolean).join(' · ');
   await docPdf({title:'EKSİK PARÇASI OLAN SERVİS TABLOSU',sub:subLine(list.length,'YOK: adet ve bekleyen 0'+(f?' · '+f:'')),head,rows,orient:'landscape',file:'eksik_parca_servis_tablosu',say});
 });}
 
